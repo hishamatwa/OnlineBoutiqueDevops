@@ -1,169 +1,539 @@
-<!-- <p align="center">
-<img src="/src/frontend/static/icons/Hipster_HeroLogoMaroon.svg" width="300" alt="Online Boutique" />
-</p> -->
-![Continuous Integration](https://github.com/GoogleCloudPlatform/microservices-demo/workflows/Continuous%20Integration%20-%20Main/Release/badge.svg)
+# Online Boutique DevOps Project
 
-**Online Boutique** is a cloud-first microservices demo application.  The application is a
-web-based e-commerce app where users can browse items, add them to the cart, and purchase them.
+Manual Kubernetes deployment for the **Online Boutique** microservices application.
 
-Google uses this application to demonstrate how developers can modernize enterprise applications using Google Cloud products, including: [Google Kubernetes Engine (GKE)](https://cloud.google.com/kubernetes-engine), [Cloud Service Mesh (CSM)](https://cloud.google.com/service-mesh), [gRPC](https://grpc.io/), [Cloud Operations](https://cloud.google.com/products/operations), [Spanner](https://cloud.google.com/spanner), [Memorystore](https://cloud.google.com/memorystore), [AlloyDB](https://cloud.google.com/alloydb), and [Gemini](https://ai.google.dev/). This application works on any Kubernetes cluster.
+This project deploys a real microservices-based e-commerce application on a local Kubernetes cluster using custom Kubernetes YAML files written manually under the `kuburnetes-files/` directory.
 
-If you’re using this demo, please **★Star** this repository to show your interest!
+The goal of this project is to understand how microservices are containerized, deployed, connected, exposed, and troubleshooted on Kubernetes.
 
-**Note to Googlers:** Please fill out the form at [go/microservices-demo](http://go/microservices-demo).
+---
+
+## Project Overview
+
+Online Boutique is a microservices-based e-commerce application where users can browse products, add items to the cart, change currency, and complete checkout.
+
+In this project, I deployed the main application services manually on Kubernetes.
+
+I used the source code from the `src/` directory, built the required container images manually, imported them into `containerd`, and created my own Kubernetes YAML files.
+
+---
 
 ## Architecture
 
-**Online Boutique** is composed of 11 microservices written in different
-languages that talk to each other over gRPC.
+The frontend is the entry point of the application.
 
-[![Architecture of
-microservices](/docs/img/architecture-diagram.png)](/docs/img/architecture-diagram.png)
+Users access the application through the frontend NodePort service. The frontend then communicates with the backend services inside the Kubernetes cluster.
 
-Find **Protocol Buffers Descriptions** at the [`./protos` directory](/protos).
+Most backend services are exposed internally using ClusterIP services because they only need to communicate inside the cluster.
 
-| Service                                              | Language      | Description                                                                                                                       |
-| ---------------------------------------------------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| [frontend](/src/frontend)                           | Go            | Exposes an HTTP server to serve the website. Does not require signup/login and generates session IDs for all users automatically. |
-| [cartservice](/src/cartservice)                     | C#            | Stores the items in the user's shopping cart in Redis and retrieves it.                                                           |
-| [productcatalogservice](/src/productcatalogservice) | Go            | Provides the list of products from a JSON file and ability to search products and get individual products.                        |
-| [currencyservice](/src/currencyservice)             | Node.js       | Converts one money amount to another currency. Uses real values fetched from European Central Bank. It's the highest QPS service. |
-| [paymentservice](/src/paymentservice)               | Node.js       | Charges the given credit card info (mock) with the given amount and returns a transaction ID.                                     |
-| [shippingservice](/src/shippingservice)             | Go            | Gives shipping cost estimates based on the shopping cart. Ships items to the given address (mock)                                 |
-| [emailservice](/src/emailservice)                   | Python        | Sends users an order confirmation email (mock).                                                                                   |
-| [checkoutservice](/src/checkoutservice)             | Go            | Retrieves user cart, prepares order and orchestrates the payment, shipping and the email notification.                            |
-| [recommendationservice](/src/recommendationservice) | Python        | Recommends other products based on what's given in the cart.                                                                      |
-| [adservice](/src/adservice)                         | Java          | Provides text ads based on given context words.                                                                                   |
-| [loadgenerator](/src/loadgenerator)                 | Python/Locust | Continuously sends requests imitating realistic user shopping flows to the frontend.                                              |
+Redis is used by the cart service to store shopping cart data. 
 
-## Screenshots
+<img width="1435" height="822" alt="architecture" src="https://github.com/user-attachments/assets/6135fae6-2463-43e9-bc7b-768afefe012c" />
 
-| Home Page                                                                                                         | Checkout Screen                                                                                                    |
-| ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| [![Screenshot of store homepage](/docs/img/online-boutique-frontend-1.png)](/docs/img/online-boutique-frontend-1.png) | [![Screenshot of checkout screen](/docs/img/online-boutique-frontend-2.png)](/docs/img/online-boutique-frontend-2.png) |
 
-## Quickstart (GKE)
+---
 
-1. Ensure you have the following requirements:
-   - [Google Cloud project](https://cloud.google.com/resource-manager/docs/creating-managing-projects#creating_a_project).
-   - Shell environment with `gcloud`, `git`, and `kubectl`.
+## Deployed Services
 
-2. Clone the latest major version.
+| Service | Purpose | Service Type | Port |
+|---|---|---:|---:|
+| frontendservice | Web UI accessed by the user | NodePort | 30080 → 8080 |
+| productcatalogservice | Provides product information | ClusterIP | 3550 |
+| cartservice | Handles shopping cart logic | ClusterIP | 7070 |
+| redis-cart | Stores cart data | ClusterIP | 6379 |
+| currencyservice | Handles currency conversion | ClusterIP | 7000 |
+| paymentservice | Simulates payment processing | ClusterIP | 50051 |
+| shippingservice | Calculates shipping information | ClusterIP | 50051 |
+| emailservice | Simulates confirmation emails | ClusterIP | 8080 |
+| checkoutservice | Coordinates the checkout process | ClusterIP | 5050 |
+| recommendationservice | Provides product recommendations | ClusterIP | 8080 |
+| adservice | Provides ads to the frontend | ClusterIP | 9555 |
 
-   ```sh
-   git clone --depth 1 --branch v0 https://github.com/GoogleCloudPlatform/microservices-demo.git
-   cd microservices-demo/
-   ```
+---
 
-   The `--depth 1` argument skips downloading git history.
+## Final Result
 
-3. Set the Google Cloud project and region and ensure the Google Kubernetes Engine API is enabled.
+The application was successfully deployed and accessed from the browser using the frontend NodePort service.
 
-   ```sh
-   export PROJECT_ID=<PROJECT_ID>
-   export REGION=us-central1
-   gcloud services enable container.googleapis.com \
-     --project=${PROJECT_ID}
-   ```
+Final access URL:
 
-   Substitute `<PROJECT_ID>` with the ID of your Google Cloud project.
+```text
+http://192.168.1.14:30080
 
-4. Create a GKE cluster and get the credentials for it.
 
-   ```sh
-   gcloud container clusters create-auto online-boutique \
-     --project=${PROJECT_ID} --region=${REGION}
-   ```
+```
 
-   Creating the cluster may take a few minutes.
+**Screenshot:** Application running in the browser.
 
-5. Deploy Online Boutique to the cluster.
+<img width="1917" height="977" alt="app-running" src="https://github.com/user-attachments/assets/85958a86-fa59-45e2-87e3-db509890ae90" />
 
-   ```sh
-   kubectl apply -f ./release/kubernetes-manifests.yaml
-   ```
 
-6. Wait for the pods to be ready.
+---
 
-   ```sh
-   kubectl get pods
-   ```
+## Project Structure
 
-   After a few minutes, you should see the Pods in a `Running` state:
+The repository was cleaned to keep only the files required for this manual Kubernetes deployment.
 
-   ```
-   NAME                                     READY   STATUS    RESTARTS   AGE
-   adservice-76bdd69666-ckc5j               1/1     Running   0          2m58s
-   cartservice-66d497c6b7-dp5jr             1/1     Running   0          2m59s
-   checkoutservice-666c784bd6-4jd22         1/1     Running   0          3m1s
-   currencyservice-5d5d496984-4jmd7         1/1     Running   0          2m59s
-   emailservice-667457d9d6-75jcq            1/1     Running   0          3m2s
-   frontend-6b8d69b9fb-wjqdg                1/1     Running   0          3m1s
-   loadgenerator-665b5cd444-gwqdq           1/1     Running   0          3m
-   paymentservice-68596d6dd6-bf6bv          1/1     Running   0          3m
-   productcatalogservice-557d474574-888kr   1/1     Running   0          3m
-   recommendationservice-69c56b74d4-7z8r5   1/1     Running   0          3m1s
-   redis-cart-5f59546cdd-5jnqf              1/1     Running   0          2m58s
-   shippingservice-6ccc89f8fd-v686r         1/1     Running   0          2m58s
-   ```
+```text
+OnlineBoutiqueDevops/
+├── src/
+│   ├── adservice/
+│   ├── cartservice/
+│   ├── checkoutservice/
+│   ├── currencyservice/
+│   ├── emailservice/
+│   ├── frontend/
+│   ├── paymentservice/
+│   ├── productcatalogservice/
+│   ├── recommendationservice/
+│   └── shippingservice/
+│
+├── kuburnetes-files/
+│   ├── adservice.yaml
+│   ├── cartservice.yaml
+│   ├── checkoutservice.yaml
+│   ├── currencyservice.yaml
+│   ├── emailservice.yaml
+│   ├── frontendservice.yaml
+│   ├── paymentservice.yaml
+│   ├── productcatalogservice.yaml
+│   ├── recommendationservice.yaml
+│   ├── redis-cart.yaml
+│   └── shippingservice.yaml
+│
+├── README.md
+├── .gitignore
+└── LICENSE
+```
 
-7. Access the web frontend in a browser using the frontend's external IP.
+---
 
-   ```sh
-   kubectl get service frontend-external | awk '{print $4}'
-   ```
+## What I Built Manually
 
-   Visit `http://EXTERNAL_IP` in a web browser to access your instance of Online Boutique.
+In this project, I manually completed the following steps:
 
-8. Congrats! You've deployed the default Online Boutique. To deploy a different variation of Online Boutique (e.g., with Google Cloud Operations tracing, Istio, etc.), see [Deploy Online Boutique variations with Kustomize](#deploy-online-boutique-variations-with-kustomize).
+1. Built the required Docker images from the source code.
+2. Imported the images into `containerd` because Kubernetes uses `containerd` as the runtime.
+3. Created custom Kubernetes YAML files manually.
+4. Deployed all resources inside the `online-boutique` namespace.
+5. Created Deployments and Services for the microservices.
+6. Added Redis persistent storage using PV and PVC.
+7. Exposed the frontend using NodePort.
+8. Verified that the application works from the browser.
 
-9. Once you are done with it, delete the GKE cluster.
 
-   ```sh
-   gcloud container clusters delete online-boutique \
-     --project=${PROJECT_ID} --region=${REGION}
-   ```
+---
 
-   Deleting the cluster may take a few minutes.
+## ClusterIP and NodePort
 
-## Additional deployment options
+In this project, I used two Kubernetes Service types:
 
-- **Terraform**: [See these instructions](/terraform) to learn how to deploy Online Boutique using [Terraform](https://www.terraform.io/intro).
-- **Istio / Cloud Service Mesh**: [See these instructions](/kustomize/components/service-mesh-istio/README.md) to deploy Online Boutique alongside an Istio-backed service mesh.
-- **Non-GKE clusters (Minikube, Kind, etc)**: See the [Development guide](/docs/development-guide.md) to learn how you can deploy Online Boutique on non-GKE clusters.
-- **AI assistant using Gemini**: [See these instructions](/kustomize/components/shopping-assistant/README.md) to deploy a Gemini-powered AI assistant that suggests products to purchase based on an image.
-- **And more**: The [`/kustomize` directory](/kustomize) contains instructions for customizing the deployment of Online Boutique with other variations.
+### ClusterIP
 
-## Documentation
+`ClusterIP` is used for internal communication inside the Kubernetes cluster.
 
-- [Development](/docs/development-guide.md) to learn how to run and develop this app locally.
+Most backend services use ClusterIP because they do not need to be accessed directly from outside the cluster.
 
-## Demos featuring Online Boutique
+Examples:
 
-- [Security hardening of the OnlineBoutique sample apps with the Docker Hardened Images (DHI)](https://medium.com/google-cloud/security-hardening-of-the-onlineboutique-sample-apps-with-docker-hardened-images-dhi-ca1fad348343)
-- [alpine, distroless or scratch?](https://medium.com/google-cloud/alpine-distroless-or-scratch-caac35250e0b)
-- [Platform Engineering in action: Deploy the Online Boutique sample apps with Score and Humanitec](https://medium.com/p/d99101001e69)
-- [The new Kubernetes Gateway API with Istio and Anthos Service Mesh (ASM)](https://medium.com/p/9d64c7009cd)
-- [Use Azure Redis Cache with the Online Boutique sample on AKS](https://medium.com/p/981bd98b53f8)
-- [Sail Sharp, 8 tips to optimize and secure your .NET containers for Kubernetes](https://medium.com/p/c68ba253844a)
-- [Deploy multi-region application with Anthos and Google cloud Spanner](https://medium.com/google-cloud/a2ea3493ed0)
-- [Use Google Cloud Memorystore (Redis) with the Online Boutique sample on GKE](https://medium.com/p/82f7879a900d)
-- [Use Helm to simplify the deployment of Online Boutique, with a Service Mesh, GitOps, and more!](https://medium.com/p/246119e46d53)
-- [How to reduce microservices complexity with Apigee and Anthos Service Mesh](https://cloud.google.com/blog/products/application-modernization/api-management-and-service-mesh-go-together)
-- [gRPC health probes with Kubernetes 1.24+](https://medium.com/p/b5bd26253a4c)
-- [Use Google Cloud Spanner with the Online Boutique sample](https://medium.com/p/f7248e077339)
-- [Seamlessly encrypt traffic from any apps in your Mesh to Memorystore (redis)](https://medium.com/google-cloud/64b71969318d)
-- [Strengthen your app's security with Cloud Service Mesh and Anthos Config Management](https://cloud.google.com/service-mesh/docs/strengthen-app-security)
-- [From edge to mesh: Exposing service mesh applications through GKE Ingress](https://cloud.google.com/architecture/exposing-service-mesh-apps-through-gke-ingress)
-- [Take the first step toward SRE with Cloud Operations Sandbox](https://cloud.google.com/blog/products/operations/on-the-road-to-sre-with-cloud-operations-sandbox)
-- [Deploying the Online Boutique sample application on Cloud Service Mesh](https://cloud.google.com/service-mesh/docs/onlineboutique-install-kpt)
-- [Anthos Service Mesh Workshop: Lab Guide](https://codelabs.developers.google.com/codelabs/anthos-service-mesh-workshop)
-- [KubeCon EU 2019 - Reinventing Networking: A Deep Dive into Istio's Multicluster Gateways - Steve Dake, Independent](https://youtu.be/-t2BfT59zJA?t=982)
-- Google Cloud Next'18 SF
-  - [Day 1 Keynote](https://youtu.be/vJ9OaAqfxo4?t=2416) showing GKE On-Prem
-  - [Day 3 Keynote](https://youtu.be/JQPOPV_VH5w?t=815) showing Stackdriver
-    APM (Tracing, Code Search, Profiler, Google Cloud Build)
-  - [Introduction to Service Management with Istio](https://www.youtube.com/watch?v=wCJrdKdD6UM&feature=youtu.be&t=586)
-- [Google Cloud Next'18 London – Keynote](https://youtu.be/nIq2pkNcfEI?t=3071)
-  showing Stackdriver Incident Response Management
-- [Microservices demo showcasing Go Micro](https://github.com/go-micro/demo)
+```text
+productcatalogservice:3550
+cartservice:7070
+redis-cart:6379
+checkoutservice:5050
+```
+
+This means other Pods inside the same namespace can communicate using Kubernetes DNS names.
+
+### NodePort
+
+`NodePort` is used to expose the frontend outside the cluster.
+
+The frontend service uses:
+
+```text
+NodePort: 30080
+Container port: 8080
+```
+
+The traffic flow is:
+
+```text
+Browser
+  ↓
+192.168.1.14:30080
+  ↓
+frontendservice
+  ↓
+frontend Pod on port 8080
+```
+
+---
+
+## Building the Images
+
+Each microservice has its own Dockerfile inside the `src/` directory.
+
+I built the required images manually from the source code.
+
+Example:
+
+```bash
+cd src/productcatalogservice
+sudo docker build -t online-boutique/productcatalogservice:v1 .
+```
+
+The same process was repeated for the required services:
+
+```text
+adservice
+cartservice
+checkoutservice
+currencyservice
+emailservice
+frontend
+paymentservice
+productcatalogservice
+recommendationservice
+shippingservice
+```
+
+---
+
+## Why Images Were Imported into containerd
+
+The Kubernetes cluster uses `containerd` as the container runtime.
+
+Docker was used only to build the images, but Kubernetes does not directly use Docker images from the Docker engine.
+
+Because of that, every image was exported from Docker and imported into `containerd`.
+
+Example:
+
+```bash
+sudo docker save online-boutique/productcatalogservice:v1 -o /tmp/productcatalogservice.tar
+sudo ctr -n k8s.io images import /tmp/productcatalogservice.tar
+sudo rm -f /tmp/productcatalogservice.tar
+```
+
+After importing the image into `containerd`, Kubernetes could use it to start the Pods.
+
+---
+
+## Why imagePullPolicy Was Set to Never
+
+The Kubernetes YAML files use:
+
+```yaml
+imagePullPolicy: Never
+```
+
+This tells Kubernetes:
+
+```text
+Do not pull the image from Docker Hub.
+Use the local image that already exists inside containerd.
+```
+
+This was required because the images were built locally inside the VM and imported manually into `containerd`.
+
+If the image is missing from `containerd`, the Pod will fail with:
+
+```text
+ErrImageNeverPull
+```
+
+---
+
+## Environment Variables
+
+Environment variables were used to pass runtime configuration to the containers.
+
+Instead of hardcoding service addresses inside the application code, Kubernetes passes them when the container starts.
+
+Example from `cartservice`:
+
+```yaml
+env:
+  - name: REDIS_ADDR
+    value: "redis-cart:6379"
+```
+
+This tells `cartservice` to connect to Redis using:
+
+```text
+redis-cart:6379
+```
+
+Example from `checkoutservice`:
+
+```yaml
+env:
+  - name: PRODUCT_CATALOG_SERVICE_ADDR
+    value: "productcatalogservice:3550"
+  - name: SHIPPING_SERVICE_ADDR
+    value: "shippingservice:50051"
+  - name: PAYMENT_SERVICE_ADDR
+    value: "paymentservice:50051"
+  - name: EMAIL_SERVICE_ADDR
+    value: "emailservice:8080"
+  - name: CURRENCY_SERVICE_ADDR
+    value: "currencyservice:7000"
+  - name: CART_SERVICE_ADDR
+    value: "cartservice:7070"
+```
+
+The checkout service needs these values because it coordinates the checkout process and communicates with multiple backend services.
+
+---
+
+## Redis Persistent Storage
+
+Redis is used by `cartservice` to store shopping cart data.
+
+For Redis, I created:
+
+```text
+PersistentVolume
+PersistentVolumeClaim
+Deployment
+Service
+```
+
+The Redis container stores its data inside:
+
+```text
+/data
+```
+
+This path is connected to a PersistentVolumeClaim, so Redis data is not only stored inside the container filesystem.
+
+Redis is accessed inside the cluster using:
+
+```text
+redis-cart:6379
+```
+
+The storage flow is:
+
+```text
+cartservice
+  ↓
+redis-cart:6379
+  ↓
+Redis Pod
+  ↓
+/data
+  ↓
+PersistentVolumeClaim
+```
+
+---
+
+## Deployment Order
+
+The services were deployed in a controlled order to avoid dependency issues.
+
+First, I deployed the namespace:
+
+```bash
+kubectl create namespace online-boutique
+```
+
+Then I deployed the base services:
+
+```bash
+kubectl apply -f kuburnetes-files/productcatalogservice.yaml
+kubectl apply -f kuburnetes-files/currencyservice.yaml
+kubectl apply -f kuburnetes-files/paymentservice.yaml
+kubectl apply -f kuburnetes-files/shippingservice.yaml
+kubectl apply -f kuburnetes-files/emailservice.yaml
+kubectl apply -f kuburnetes-files/redis-cart.yaml
+```
+
+After that, I deployed the services that depend on them:
+
+```bash
+kubectl apply -f kuburnetes-files/cartservice.yaml
+kubectl apply -f kuburnetes-files/recommendationservice.yaml
+kubectl apply -f kuburnetes-files/checkoutservice.yaml
+kubectl apply -f kuburnetes-files/adservice.yaml
+kubectl apply -f kuburnetes-files/frontendservice.yaml
+```
+
+---
+
+## Verification
+
+### Pods
+
+I verified that all main application Pods were running successfully.
+
+```bash
+kubectl get pods -n online-boutique
+```
+
+**Screenshot:** Pods running successfully.
+
+<img width="911" height="232" alt="pods-running" src="https://github.com/user-attachments/assets/434ec5d3-0ab9-4fe6-93a4-2d2b5f8303cb" />
+
+---
+
+### Services
+
+I verified that all Kubernetes Services were created successfully.
+
+Most backend services are exposed internally using `ClusterIP`.
+
+The frontend service is exposed externally using `NodePort`.
+
+```bash
+kubectl get svc -n online-boutique
+```
+
+
+**Screenshot:** Kubernetes services.
+
+
+<img width="897" height="242" alt="services" src="https://github.com/user-attachments/assets/9e96c7a8-a0dd-4eaf-b1d7-3ecb79c95c3d" />
+
+
+---
+
+### Redis Persistent Storage
+
+I verified that Redis persistent storage was created and bound successfully.
+
+```bash
+kubectl get pv,pvc -n online-boutique
+```
+
+Redis uses a PersistentVolumeClaim to store cart data outside the container filesystem.
+
+This allows Redis data to be stored on persistent storage instead of depending only on the running container.
+
+**Screenshot:** Redis PV and PVC.
+
+
+<img width="902" height="180" alt="pv-pvc" src="https://github.com/user-attachments/assets/7a199805-6916-46b6-8714-3122c4eb52f0" />
+
+---
+
+### Images in containerd
+
+I verified that the custom-built application images were imported successfully into `containerd`.
+
+```bash
+sudo crictl images | grep online-boutique
+```
+
+This confirms that Kubernetes can find and run the locally built images.
+
+**Screenshot:** Custom images available in containerd.
+
+<img width="901" height="212" alt="containerd-images" src="https://github.com/user-attachments/assets/452bb89a-f793-467c-8fa0-34be61394e3a" />
+
+
+---
+
+---
+
+## Problems Faced and Solutions
+
+### 1. Docker images were not visible to Kubernetes
+
+At the beginning, the images were built using Docker, but Kubernetes could not find them.
+
+This happened because the Kubernetes cluster uses `containerd` as the container runtime, while Docker stores images inside the Docker engine.
+
+**Solution:**
+
+I exported each Docker image as a `.tar` file and imported it into `containerd`.
+
+```bash
+sudo docker save online-boutique/productcatalogservice:v1 -o /tmp/productcatalogservice.tar
+sudo ctr -n k8s.io images import /tmp/productcatalogservice.tar
+sudo rm -f /tmp/productcatalogservice.tar
+```
+
+---
+
+### 2. ErrImageNeverPull
+
+Some Pods failed with `ErrImageNeverPull`.
+
+This happened because the YAML files used:
+
+```yaml
+imagePullPolicy: Never
+```
+
+So Kubernetes did not try to pull the image from the internet. It expected the image to already exist locally inside `containerd`.
+
+**Solution:**
+
+I rebuilt the missing images and imported them again into `containerd`.
+
+---
+
+### 3. DiskPressure
+
+The Kubernetes node entered `DiskPressure`.
+
+This happened because Docker builds, image layers, and temporary `.tar` files consumed a lot of disk space.
+
+**Solution:**
+
+I cleaned unused Docker cache, removed temporary image tar files, and deleted unused images to free disk space.
+
+---
+
+### 4. Swap caused node issues
+
+Swap was enabled temporarily during heavy builds, but Kubernetes requires swap to be disabled by default.
+
+When swap was enabled, the node became unstable.
+
+**Solution:**
+
+I disabled swap before running the Kubernetes workloads again.
+
+```bash
+sudo swapoff -a
+sudo systemctl restart kubelet
+```
+
+---
+
+---
+
+## Final Status
+
+The Online Boutique application was successfully deployed manually on Kubernetes.
+
+Final result:
+
+```text
+All main application Pods are Running.
+All backend services are reachable inside the cluster.
+Redis persistent storage is configured.
+Frontend is exposed using NodePort.
+The application is accessible from the browser.
+```
+
+## Summary
+
+This project demonstrates a manual Kubernetes deployment of a real microservices application.
+
+The main concepts practiced in this project were:
+
+Kubernetes Deployments
+Kubernetes Services
+ClusterIP and NodePort
+Environment variables
+Redis persistent storage using PV and PVC
+Docker image building
+containerd image import
+Local image usage with imagePullPolicy: Never
+Service-to-service communication inside Kubernetes
+Troubleshooting Kubernetes runtime issues
