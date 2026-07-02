@@ -433,7 +433,6 @@ This confirms that Kubernetes can find and run the locally built images.
 
 <img width="901" height="212" alt="containerd-images" src="https://github.com/user-attachments/assets/452bb89a-f793-467c-8fa0-34be61394e3a" />
 
-
 ---
 
 ---
@@ -520,20 +519,20 @@ Redis persistent storage is configured.
 Frontend is exposed using NodePort.
 The application is accessible from the browser.
 ```
-
+---
 ## Summary
 
 This project demonstrates a manual Kubernetes deployment of a real microservices application.
 
 The main concepts practiced in this project were:
 
-Kubernetes Deployments
-Kubernetes Services
-ClusterIP and NodePort
-Environment variables
-Redis persistent storage using PV and PVC
-Docker image building
-containerd image import
-Local image usage with imagePullPolicy: Never
-Service-to-service communication inside Kubernetes
-Troubleshooting Kubernetes runtime issues
+- Kubernetes Deployments
+- Kubernetes Services
+- ClusterIP and NodePort
+- Environment variables
+- Redis persistent storage using PV and PVC
+- Docker image building
+- containerd image import
+- Local image usage with `imagePullPolicy: Never`
+- Service-to-service communication inside Kubernetes
+- Kubernetes troubleshooting
